@@ -1,4 +1,5 @@
-
+import calendar
+from datetime import date
 import streamlit as st
 import pandas as pd
 import database
@@ -135,7 +136,6 @@ database.create_table()
 # LOAD EXPENSES
 # --------------------------------
 def load_expenses():
-
     records = database.get_expenses()
 
     df = pd.DataFrame(
@@ -158,7 +158,6 @@ df = load_expenses()
 current_month = pd.Timestamp.today().strftime("%Y-%m")
 
 if not df.empty:
-
     df["Date"] = pd.to_datetime(
         df["Date"],
         errors="coerce"
@@ -170,9 +169,7 @@ if not df.empty:
 
     total_expenses = df["Amount"].sum()
     monthly_expenses = monthly_df["Amount"].sum()
-
 else:
-
     monthly_df = df.copy()
     total_expenses = 0
     monthly_expenses = 0
@@ -192,7 +189,8 @@ menu = st.sidebar.selectbox(
         "Dashboard",
         "Add Expense",
         "View Expenses",
-        "Budget"
+        "Budget",
+        "AI Insights"
     ]
 )
 
@@ -206,20 +204,15 @@ st.sidebar.markdown("Built with Python and Streamlit")
 # DASHBOARD
 # --------------------------------
 if menu == "Dashboard":
-
     st.title("📊 Dashboard")
 
-    st.write(
-        "Welcome back! Here's your financial overview."
-    )
+    st.write("Welcome back! Here's your financial overview.")
 
     st.divider()
 
     budget = database.get_budget(current_month)
-
     remaining = budget - monthly_expenses
 
-    # Summary cards
     col1, col2, col3 = st.columns(3)
 
     col1.metric(
@@ -239,68 +232,49 @@ if menu == "Dashboard":
 
     st.write("")
 
-    # Charts
     st.subheader("📈 Expense Analytics")
 
     chart_col1, chart_col2 = st.columns(2)
 
     with chart_col1:
-
         st.markdown("**Category-wise Spending**")
 
         if not df.empty:
-
             category_data = (
                 df.groupby("Category")["Amount"]
                 .sum()
                 .sort_values(ascending=False)
             )
-
             st.bar_chart(category_data)
-
         else:
-
             st.info("Add expenses to see your chart.")
 
     with chart_col2:
-
         st.markdown("**Monthly Spending**")
 
         if not df.empty:
-
             monthly_data = df.copy()
-
-            monthly_data["Month"] = (
-                monthly_data["Date"].dt.strftime("%Y-%m")
-            )
-
+            monthly_data["Month"] = monthly_data["Date"].dt.strftime("%Y-%m")
             monthly_data = (
                 monthly_data.groupby("Month")["Amount"]
                 .sum()
                 .sort_index()
             )
-
             st.bar_chart(monthly_data)
-
         else:
-
             st.info("No monthly data available yet.")
 
-    # Recent expenses
     st.divider()
 
     st.subheader("🧾 Recent Transactions")
 
     if not df.empty:
-
         recent = df.sort_values(
             "Date",
             ascending=False
         ).head(5).copy()
 
-        recent["Date"] = recent["Date"].dt.strftime(
-            "%d %b %Y"
-        )
+        recent["Date"] = recent["Date"].dt.strftime("%d %b %Y")
 
         st.dataframe(
             recent,
@@ -313,9 +287,7 @@ if menu == "Dashboard":
                 )
             }
         )
-
     else:
-
         st.info(
             "No expenses added yet. Start by adding your first expense!"
         )
@@ -325,7 +297,6 @@ if menu == "Dashboard":
 # ADD EXPENSE
 # --------------------------------
 elif menu == "Add Expense":
-
     st.title("➕ Add New Expense")
 
     st.write("Record your daily spending below.")
@@ -333,9 +304,7 @@ elif menu == "Add Expense":
     st.divider()
 
     with st.container(border=True):
-
         with st.form("expense_form"):
-
             st.subheader("Expense Details")
 
             description = st.text_input(
@@ -346,7 +315,6 @@ elif menu == "Add Expense":
             col1, col2 = st.columns(2)
 
             with col1:
-
                 amount = st.number_input(
                     "Amount (₹)",
                     min_value=0.0,
@@ -366,7 +334,6 @@ elif menu == "Add Expense":
                 )
 
             with col2:
-
                 expense_date = st.date_input("Expense Date")
 
                 payment = st.selectbox(
@@ -385,19 +352,11 @@ elif menu == "Add Expense":
             )
 
             if submit:
-
                 if description.strip() == "":
-
                     st.error("Please enter a description.")
-
                 elif amount <= 0:
-
-                    st.error(
-                        "Amount must be greater than zero."
-                    )
-
+                    st.error("Amount must be greater than zero.")
                 else:
-
                     database.add_expense(
                         description,
                         amount,
@@ -405,315 +364,18 @@ elif menu == "Add Expense":
                         expense_date,
                         payment
                     )
-
-                    st.success(
-                        "Expense saved successfully! 🎉"
-                    )
+                    st.success("Expense saved successfully! 🎉")
 
 
 # --------------------------------
 # VIEW EXPENSES
 # --------------------------------
 elif menu == "View Expenses":
-
     st.title("📋 All Transactions")
 
-    st.write("View your complete expense history.")
+    st.write("View, filter, and manage your expense history.")
 
     st.divider()
-
-    if not df.empty:
-
-        col1, col2 = st.columns(2)
-
-        col1.metric(
-            "Total Transactions",
-            len(df)
-        )
-
-        col2.metric(
-            "Total Amount",
-            f"₹{total_expenses:,.2f}"
-        )
-
-        st.write("")
-
-        search = st.text_input(
-            "🔍 Search expenses",
-            placeholder="Search by description or category"
-        )
-
-        filtered_df = df.copy()
-
-        if search:
-
-            filtered_df = filtered_df[
-                filtered_df["Description"].str.contains(
-                    search,
-                    case=False,
-                    na=False
-                )
-                |
-                filtered_df["Category"].str.contains(
-                    search,
-                    case=False,
-                    na=False
-                )
-            ]
-
-        display_df = filtered_df.copy()
-
-        display_df["Date"] = display_df["Date"].dt.strftime(
-            "%d %b %Y"
-        )
-
-        st.dataframe(
-            display_df,
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "Amount": st.column_config.NumberColumn(
-                    "Amount (₹)",
-                    format="₹%.2f"
-                )
-            }
-        )
-
-    else:
-
-        st.info(
-            "No expenses found. Add your first expense!"
-        )
-
-
-# --------------------------------
-# MONTHLY BUDGET
-# --------------------------------
-elif menu == "Budget":
-
-    st.title("🎯 Monthly Budget")
-
-    st.write(
-        "Plan your spending and stay within your budget."
-    )
-
-    st.divider()
-
-    budget = database.get_budget(current_month)
-
-    with st.container(border=True):
-
-        st.subheader("Set Your Monthly Budget")
-
-        new_budget = st.number_input(
-            "Enter your monthly budget (₹)",
-            min_value=0.0,
-            value=float(budget),
-            step=500.0
-        )
-
-        if st.button("💾 Save Budget"):
-
-            if new_budget > 0:
-
-                database.save_budget(
-                    current_month,
-                    new_budget
-                )
-
-                st.success(
-                    "Monthly budget saved successfully!"
-                )
-
-                st.rerun()
-
-            else:
-
-                st.error(
-                    "Please enter a budget greater than zero."
-                )
-
-    st.write("")
-
-    remaining = budget - monthly_expenses
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric(
-        "Monthly Budget",
-        f"₹{budget:,.2f}"
-    )
-
-    col2.metric(
-        "Amount Spent",
-        f"₹{monthly_expenses:,.2f}"
-    )
-
-    col3.metric(
-        "Remaining",
-        f"₹{remaining:,.2f}"
-    )
-
-    st.divider()
-
-    st.subheader("Budget Usage")
-
-    if budget > 0:
-
-        progress = min(
-            monthly_expenses / budget,
-            1.0
-        )
-
-        st.progress(progress)
-
-        st.write(
-            f"You have used {progress * 100:.1f}% "
-            "of your monthly budget."
-        )
-
-        if monthly_expenses > budget:
-
-            st.error(
-                "⚠️ You have exceeded your monthly budget!"
-            )
-
-        else:
-
-            st.success(
-                "✅ You are within your monthly budget."
-            )
-
-    else:
-
-        st.info(
-            "Set your monthly budget to start tracking your spending."
-        )
-
-import calendar
-from datetime import date
-import pandas as pd
-import streamlit as st
-import database
-
-st.set_page_config(
-    page_title="AI Student Expense Tracker",
-    page_icon="💰",
-    layout="wide"
-)
-
-# Create database table
-database.create_table()
-
-st.title("💰 AI Student Expense Tracker")
-st.write("Manage your income and daily expenses.")
-
-# Navigation
-st.sidebar.title("Navigation")
-
-menu = st.sidebar.selectbox(
-    "Choose a page",
-    ["Dashboard", "Add Expense", "View Expenses", "Budget", "AI Insights"]
-)
-
-
-# Retrieve database records
-def load_expenses():
-    records = database.get_expenses()
-
-    df = pd.DataFrame(
-        records,
-        columns=[
-            "ID", "Description", "Amount",
-            "Category", "Date", "Payment"
-        ]
-    )
-
-    return df
-
-
-# Dashboard
-if menu == "Dashboard":
-    st.header("📊 My Dashboard")
-
-    df = load_expenses()
-
-    total_expenses = df["Amount"].sum()
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Total Income", "₹0")
-
-    col2.metric(
-        "Total Expenses",
-        f"₹{total_expenses:,.2f}"
-    )
-
-    col3.metric("Remaining Balance", "₹0")
-
-    st.subheader("Recent Expenses")
-
-    if not df.empty:
-        st.dataframe(
-            df,
-            use_container_width=True,
-            hide_index=True
-        )
-    else:
-        st.info("No expenses added yet.")
-
-
-# Add Expense
-elif menu == "Add Expense":
-    st.header("➕ Add New Expense")
-
-    with st.form("expense_form"):
-        description = st.text_input("Expense Description")
-
-        amount = st.number_input(
-            "Amount (₹)",
-            min_value=0.0,
-            step=10.0
-        )
-
-        category = st.selectbox(
-            "Category",
-            [
-                "Food", "Transport", "Shopping",
-                "Education", "Entertainment", "Other"
-            ]
-        )
-
-        expense_date = st.date_input("Expense Date")
-
-        payment = st.selectbox(
-            "Payment Method",
-            ["Cash", "UPI", "Debit Card", "Credit Card"]
-        )
-
-        submit = st.form_submit_button("Save Expense")
-
-        if submit:
-            if description.strip() == "":
-                st.error("Please enter a description.")
-            elif amount <= 0:
-                st.error("Amount must be greater than zero.")
-            else:
-                database.add_expense(
-                    description,
-                    amount,
-                    category,
-                    expense_date,
-                    payment
-                )
-                st.success("Expense saved permanently! ✅")
-
-
-# View Expenses
-elif menu == "View Expenses":
-    st.header("📋 All Expenses")
-
-    df = load_expenses()
 
     if not df.empty:
         filter_col1, filter_col2 = st.columns(2)
@@ -724,9 +386,9 @@ elif menu == "View Expenses":
             categories
         )
 
-        search_text = filter_col2.text_input(
-            "Search Description",
-            placeholder="Type a keyword (e.g., lunch, bus, book)"
+        search = filter_col2.text_input(
+            "🔍 Search expenses",
+            placeholder="Search by description or category"
         )
 
         filtered_df = df.copy()
@@ -736,36 +398,55 @@ elif menu == "View Expenses":
                 filtered_df["Category"] == selected_category
             ]
 
-        if search_text.strip() != "":
+        if search.strip() != "":
+            term = search.strip()
             filtered_df = filtered_df[
                 filtered_df["Description"].str.contains(
-                    search_text.strip(),
+                    term,
+                    case=False,
+                    na=False
+                )
+                | filtered_df["Category"].str.contains(
+                    term,
                     case=False,
                     na=False
                 )
             ]
 
+        col1, col2 = st.columns(2)
+        col1.metric("Matching Transactions", len(filtered_df))
+        col2.metric(
+            "Filtered Total",
+            f"₹{filtered_df['Amount'].sum():,.2f}"
+        )
+
+        st.write("")
+
         if not filtered_df.empty:
+            display_df = filtered_df.copy()
+            display_df["Date"] = display_df["Date"].dt.strftime("%d %b %Y")
+
             st.dataframe(
-                filtered_df,
+                display_df,
                 use_container_width=True,
-                hide_index=True
+                hide_index=True,
+                column_config={
+                    "Amount": st.column_config.NumberColumn(
+                        "Amount (₹)",
+                        format="₹%.2f"
+                    )
+                }
             )
 
-            st.write(
-                "Total Expenses:",
-                f"₹{filtered_df['Amount'].sum():,.2f}"
-            )
-
+            st.divider()
             st.subheader("🗑️ Delete an Expense")
-            delete_col1, delete_col2 = st.columns(2)
 
+            delete_col1, delete_col2 = st.columns(2)
             expense_ids = filtered_df["ID"].tolist()
             selected_id = delete_col1.selectbox(
                 "Select Expense ID to Delete",
                 expense_ids
             )
-
             confirm_delete = delete_col2.checkbox(
                 f"Confirm deleting ID {selected_id}"
             )
@@ -780,41 +461,93 @@ elif menu == "View Expenses":
         else:
             st.info("No expenses match your filter.")
     else:
-        st.info("No expenses found.")
+        st.info("No expenses found. Add your first expense!")
 
-
-# Budget
+# --------------------------------
+# MONTHLY BUDGET
+# --------------------------------
 elif menu == "Budget":
-    st.header("🎯 Monthly Budget")
-    st.info("We will build budget management next.")
+    st.title("🎯 Monthly Budget")
 
+    st.write("Plan your spending and stay within your budget.")
 
-# AI Insights
+    st.divider()
+
+    budget = database.get_budget(current_month)
+
+    with st.container(border=True):
+        st.subheader("Set Your Monthly Budget")
+
+        new_budget = st.number_input(
+            "Enter your monthly budget (₹)",
+            min_value=0.0,
+            value=float(budget),
+            step=500.0
+        )
+
+        if st.button("💾 Save Budget"):
+            if new_budget > 0:
+                database.save_budget(current_month, new_budget)
+                st.success("Monthly budget saved successfully!")
+                st.rerun()
+            else:
+                st.error("Please enter a budget greater than zero.")
+
+    st.write("")
+
+    remaining = budget - monthly_expenses
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Monthly Budget", f"₹{budget:,.2f}")
+    col2.metric("Amount Spent", f"₹{monthly_expenses:,.2f}")
+    col3.metric("Remaining", f"₹{remaining:,.2f}")
+
+    st.divider()
+
+    st.subheader("Budget Usage")
+
+    if budget > 0:
+        progress = min(monthly_expenses / budget, 1.0)
+        st.progress(progress)
+        st.write(
+            f"You have used {progress * 100:.1f}% "
+            "of your monthly budget."
+        )
+
+        if monthly_expenses > budget:
+            st.error("⚠️ You have exceeded your monthly budget!")
+        else:
+            st.success("✅ You are within your monthly budget.")
+    else:
+        st.info("Set your monthly budget to start tracking your spending.")
+
+# --------------------------------
+# AI INSIGHTS
+# --------------------------------
 elif menu == "AI Insights":
-    st.header("🤖 AI Spending Insights")
+    st.title("🤖 AI Spending Insights")
 
-    df = load_expenses()
+    st.write(
+        "Smart pace prediction and top category analysis from your expenses."
+    )
+
+    st.divider()
 
     if df.empty:
         st.info("Add a few expenses first to see spending insights.")
     else:
-        df["ParsedDate"] = pd.to_datetime(df["Date"], errors="coerce")
         today = date.today()
 
-        current_month_df = df[
-            (df["ParsedDate"].dt.year == today.year)
-            & (df["ParsedDate"].dt.month == today.month)
-        ]
-
-        if current_month_df.empty:
+        if monthly_df.empty:
             st.info(
                 "No expenses recorded for this month yet. "
                 "Showing insights across all saved expenses instead."
             )
             analysis_df = df
-            days_elapsed = max(analysis_df["ParsedDate"].dt.date.nunique(), 1)
+            days_elapsed = max(analysis_df["Date"].dt.date.nunique(), 1)
         else:
-            analysis_df = current_month_df
+            analysis_df = monthly_df
             days_elapsed = max(today.day, 1)
 
         total_spent = analysis_df["Amount"].sum()
