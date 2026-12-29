@@ -197,7 +197,10 @@ menu = st.sidebar.selectbox(
 st.sidebar.divider()
 
 st.sidebar.caption("Manage your money wisely.")
-st.sidebar.markdown("Built with Python and Streamlit")
+if __import__("pathlib").Path("rihan.jpg").exists():
+    st.sidebar.image("rihan.jpg", width=110)
+st.sidebar.markdown("Developed by Rihan")
+
 
 
 # --------------------------------
@@ -593,3 +596,4 @@ elif menu == "AI Insights":
 
         st.subheader("Spending by Category")
         st.bar_chart(category_totals)
+
